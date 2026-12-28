@@ -1,5 +1,5 @@
 // Комнаты по сети: анонимный вход + Realtime Database. Состояние комнаты:
-// { game:'zalp', v, n, seed, first, started, players:[{id,name,col,hull}], shots:[ход] }
+// { game:'zalp2', v, n, seed, first, started, map, draft, players:[{id,name,col,hull}], shots:[ход] }
 import { firebaseConfig } from './firebase-config.js';
 const V = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const [{ initializeApp }, A, D] = await Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-database.js'].map(f => import(V + f)));
@@ -17,12 +17,12 @@ async function ready() {
 }
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export async function create(me, n) {
+export async function create(me, n, opt) {
   const { name } = me;
   await ready();
   for (let i = 0; i < 8; i++) {
     const code = Array.from({ length: 4 }, () => CH[Math.floor(Math.random() * CH.length)]).join('');
-    const state = { game: 'zalp', v: 1, n, seed: seed(), first: 0, started: false, players: [{ ...me, id: uid }] };
+    const state = { game: 'zalp2', v: 1, n, seed: seed(), first: 0, started: false, map: opt.map, draft: opt.draft, players: [{ ...me, id: uid }] };
     try {
       await limit(D.set(at(code), { hostUid: uid, max: n, members: { [uid]: true }, names: { [uid]: name }, state, createdAt: D.serverTimestamp(), updatedAt: D.serverTimestamp() }));
       return { code, uid };
@@ -34,7 +34,7 @@ export async function join(code, me) {
   const { name } = me;
   await ready();
   const room = (await limit(D.get(at(code)))).val();
-  if (!room || !room.state || room.state.game !== 'zalp' || Date.now() - room.createdAt > DAY) throw fail('notfound');
+  if (!room || !room.state || room.state.game !== 'zalp2' || Date.now() - room.createdAt > DAY) throw fail('notfound');
   if (Object.values(room.state.players || {}).some(p => p && p.id === uid)) return { code, uid };
   if (room.state.started) throw fail('started');
   try { await limit(D.set(at(code + '/members/' + uid), true)); } catch (e) { throw denied(e) ? fail('started') : e; }
