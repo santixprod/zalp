@@ -246,16 +246,16 @@ export class World {
   // Ход: { w, a (градусы), p (%), m: [тики езды, минус = влево] }, выбор { d }, пропуск { skip:1 }. Чужие данные проверяем.
   play(act) {
     if (this.draft) { this.pick(Number.isInteger(act.d) ? act.d : -1); return; }
-    const i = this.turn, t = this.tanks[i], w = t.bag.includes(act.w) ? act.w : t.bag[0]; this.firing = true; this.quiet = 0; this.cur = 0; this.used = act.skip ? -1 : w;
-    if (act.skip) { t.bag.splice(t.bag.indexOf(w), 1); this.ev.push({ t: 'skip', i }); return; }
-    for (const m of Object.values(act.m || {}).slice(0, 40)) if (Number.isInteger(m) && m) this.queue.push({ go: m < 0 ? -1 : 1, n: Math.min(abs(m), FUEL) });
+    const i = this.turn, t = this.tanks[i], w = act.w; this.firing = true; this.quiet = 0; this.cur = 0; this.used = -1;
+    if (act.skip) { t.bag.shift(); this.ev.push({ t: 'skip', i }); return; }
+    for (const m of Object.values(act.m || {}).slice(0, 500)) if (Number.isInteger(m) && m) this.queue.push({ go: m < 0 ? -1 : 1, n: Math.min(abs(m), FUEL * 9) });
     const num = (v, a, b, d) => { v = Math.round(Number(v) * 10) / 10; return v >= a && v <= b ? v : d; };
     this.queue.push({ w, a: num(act.a, -30, 210, 45), p: num(act.p, 1, 100, 50) }); this.aim = { i, a: num(act.a, -30, 210, 45) };
   }
   canGo() { const t = this.tanks[this.turn]; return t.fuel > 0 && t.hp > 0 && !this.firing && t.rest && !this.draft && !this.over; }
   goStart() { this.wake(this.tanks[this.turn]); }
-  launch({ w, a, p }) {
-    const i = this.turn, t = this.tanks[i], s = WEAPONS[w].s; if (!this.range) t.bag.splice(t.bag.indexOf(w), 1); if (!s.self) t.st.shots++; this.tanks.forEach(q => this.wake(q));
+  launch({ w, a, p }) { // орудие проверяем после езды: его могли подобрать из ящика по дороге
+    const i = this.turn, t = this.tanks[i]; if (!t.bag.includes(w)) w = t.bag[0]; this.used = w; const s = WEAPONS[w].s; if (!this.range) t.bag.splice(t.bag.indexOf(w), 1); if (!s.self) t.st.shots++; this.tanks.forEach(q => this.wake(q));
     if (s.self) { if (s.self === 'heal') { const g = Math.min(this.hp0 - t.hp, 70); t.hp += g; this.ev.push({ t: 'heal', i, d: g }); } else { t.sh = 90; this.ev.push({ t: 'shield', i }); } return; }
     const [vn, gap, jit] = s.volley || [1, 0, 0], [fn, deg] = s.fan || [1, 0];
     for (let k = 0; k < vn; k++) for (let f = 0; f < fn; f++) this.emit.push({ t: this.time + 1 + k * gap, i, s, a: a + (f - (fn - 1) / 2) * deg + (jit ? (this.rnd() - .5) * 2 * jit : 0), v: p / 100 * VMAX * (s.v ?? 1) * (jit ? 1 + (this.rnd() - .5) * jit * .03 : 1), first: k === 0 && f === 0 });

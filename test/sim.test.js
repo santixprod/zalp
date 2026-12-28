@@ -14,4 +14,11 @@ for (let s = from; s <= to; s++) {
   assert(sig(r) === sig(w), 'повтор разошёлся ' + s);
 }
 if (from === 1) { const w = new World(5, 2, 0, { draft: true }); w.play({ d: 'x' }); w.play({}); assert(!w.draft); for (const a of [{}, { w: 999, a: 'x', p: 1e9, m: 'zz' }, { a: null, p: NaN, m: [1e9, -5.5, 'a'] }, { skip: 1 }]) { w.play(a); w.finish(); assert(!w.busy()); } }
+if (from === 1) { // подобрал орудие из ящика по дороге и выстрелил им; много коротких подъездов
+  let done = 0; for (let s = 1; s < 60 && done < 8; s++) {
+    const mk = () => { const w = new World(s * 31, 2, 0, { crates: true, hp: 400 }); w.finish(); const t = w.tanks[0]; w.crates.push({ x: t.x + 80, y: t.y, vy: 0, k: 'ammo', w: 3, on: false }); t.bag = t.bag.map(v => v === 3 ? 1 : v); w.finish(); return w; }, w = mk(), t = w.tanks[0], m = [];
+    for (let q = 0; q < 60 && t.fuel > 0; q++) { w.goStart(); w.drive = 1; t.fuel--; w.step(); w.drive = 0; m.push(1); while (w.moving()) w.step(); } if (!t.bag.includes(3)) continue; done++;
+    const a = { w: 3, a: 50, p: 60 }; w.play({ ...a, m: [] }); w.finish(); const r = mk(); r.play({ ...a, m }); r.finish(); assert(!w.tanks[0].bag.includes(3)); assert(sig(r) === sig(w), 'ящик с орудием: повтор разошёлся ' + s);
+  } assert(done > 2, 'ящик ни разу не подобран');
+}
 console.log('ок', from + '-' + to, 'ходов', turns, 'самый долгий ход, с', (worst / 60).toFixed(1)); if (process.argv[4]) console.log(Object.keys(D).map(k => k + ' ' + Math.round(D[k] / C[k])).join(', '));
