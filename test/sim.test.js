@@ -1,8 +1,8 @@
 import { World, botMove, botPick, WEAPONS, FUEL } from '../sim.js'; import assert from 'node:assert';
 const from = +process.argv[2] || 1, to = +process.argv[3] || 12, D = {}, C = {}; let turns = 0, worst = 0;
-const sig = w => { let h = 7; for (const v of w.M) h = Math.imul(h, 31) + v | 0; return JSON.stringify([h, w.turn, w.over, w.winner, w.wind, w.time * 0, w.tanks]); };
+const sig = w => { let h = 7; for (const v of w.M) h = Math.imul(h, 31) + v | 0; return JSON.stringify([h, w.turn, w.over, w.winner, w.wind, w.time * 0, w.crates, w.tanks]); };
 for (let s = from; s <= to; s++) {
-  const n = 2 + s % 3, o = { map: s % 7 - 1, draft: s % 2 === 0 }, w = new World(s * 7919, n, s, o), log = [];
+  const n = 2 + s % 3, o = { map: s % 7 - 1, draft: s % 2 === 0, hp: [150, 250, 400][s % 3], bag: s % 5 ? 10 : 5, wind: s % 3, teams: s % 4 > 1, crates: s % 3 !== 1 }, w = new World(s * 7919, n, s, o), log = [];
   while (w.draft) { const a = Math.random() < .1 ? {} : botPick(w, s % 3); log.push(a); w.play(a); }
   while (!w.over) {
     const m = []; // езда вживую: как кнопка в интерфейсе
