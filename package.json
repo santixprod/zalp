@@ -1,0 +1,1 @@
+{ "name": "zalp", "private": true, "type": "module", "scripts": { "test": "node test/sim.test.js", "start": "python3 -m http.server 8767" } }

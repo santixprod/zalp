@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Залп</title>
+<meta name="claude:search" content="Залп: пошаговая артиллерийская игра с заводными танками. Игроки по очереди разбирают орудия и стреляют, подбирая угол, силу и поправку на ветер. Можно играть с ботом, вдвоём-вчетвером на одном телефоне или по сети по коду комнаты. Рисованные пейзажи, разрушаемая земля, 40 видов орудий. Turn-based artillery tank game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#123f48"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;800;900&display=swap">
+<style>
+:root{color-scheme:light;--red:#1f6e78;--deep:#123f48;--cream:#fff6e4;--ink:#26222c;--gold:#ffc23d;--fire:#ee5a36}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(--ink);font:700 16px/1.4 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;min-height:44px;border-radius:14px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{flex:1;position:relative;overflow:hidden;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));display:flex;gap:6px;align-items:flex-start;pointer-events:none}
+#hud>button{pointer-events:auto;width:44px;flex:none;background:var(--cream);box-shadow:0 3px 0 #0003;font-size:20px;padding:0;display:grid;place-items:center}
+#ppl{flex:1;display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:6px}
+.pl{background:var(--cream);border-radius:14px;padding:5px 9px 7px;box-shadow:0 3px 0 #0003;opacity:.86}
+.pl.on{opacity:1;box-shadow:0 0 0 3px var(--gold),0 5px 0 #0003}.pl.off{opacity:.6}
+.pl div{display:flex;gap:6px;font-size:14px;font-weight:900}.pl span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl.sm{padding-inline:6px}.pl.sm div{display:block;line-height:1.15;font-size:13px}.pl.sm span{display:block}
+.pl i{display:block;height:8px;border-radius:5px;background:#ecd5ae;overflow:hidden;margin-top:2px}.pl b{display:block;height:100%;border-radius:5px;transition:width .5s}
+#msg{position:absolute;left:0;right:0;top:calc(74px + env(safe-area-inset-top));display:grid;justify-items:center;gap:6px;pointer-events:none;padding:0 12px;text-align:center}
+#msg>*{background:var(--ink);color:var(--cream);border-radius:20px;padding:5px 15px;font-size:15px}
+#msg button{pointer-events:auto;background:var(--gold);color:var(--ink)}
+#deck{background:var(--red);padding:9px max(10px,env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:grid;gap:8px;box-shadow:inset 0 4px 0 #43a5ab;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#deck.wait>*{opacity:.5;pointer-events:none}
+#tray{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding:3px;scrollbar-width:none}
+#tray button{position:relative;flex:1 0 70px;max-width:92px;background:var(--cream);padding:2px 2px 5px;box-shadow:0 3px 0 var(--deep);font-size:13px;line-height:1.05;overflow:hidden}
+#tray canvas{width:40px;height:40px;display:block;margin:auto}#tray .sel{background:var(--gold);transform:translateY(-3px);box-shadow:0 6px 0 var(--deep)}
+#tray em{position:absolute;right:4px;top:4px;background:var(--fire);color:#fff;border-radius:9px;min-width:18px;font-style:normal;line-height:18px}
+[data-t=b]{--t:#ee5a36}[data-t=s]{--t:#e09a12}[data-t=f]{--t:#e0315f}[data-t=g]{--t:#8a5a34}[data-t=t]{--t:#8e4fd0}
+[data-t]::after{content:"";display:block;height:7px;width:calc(var(--p)*10px - 3px);margin:4px auto 0;background:radial-gradient(circle at 3.5px 50%,var(--t) 3.4px,#0000 3.8px) 0/10px 100%}
+.ed{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center}.hull{background:#cfe9e6;height:78px;padding:0}.hull canvas{width:84px;height:68px;display:block;margin:auto}
+.dots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin-top:2px}.dots button{min-height:34px;padding:0;background:radial-gradient(circle,var(--c) 10px,#0000 10.8px)}.dots [aria-pressed=true]{background:radial-gradient(circle,var(--c) 8px,#0000 8.8px,#0000 10.5px,var(--ink) 11px,var(--ink) 13px,#0000 13.8px)}#sE{display:grid;gap:10px}
+#draft{position:absolute;inset:0;z-index:2;background:var(--red);padding:calc(74px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:9px;color:var(--cream)}
+#draft header{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#pool{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:9px 8px;align-content:start;padding:3px 3px 8px}
+#pool button{background:var(--cream);color:var(--ink);padding:4px 2px 7px;font-size:13px;line-height:1.1;box-shadow:0 4px 0 var(--deep)}#pool canvas{display:block;width:52px;height:52px;margin:auto}#pool .sel{background:var(--gold);transform:translateY(-3px);box-shadow:0 7px 0 var(--deep)}#draft.wait #pool{opacity:.6}
+#dD{min-height:44px;font-size:15px}#mine{display:flex;gap:5px;height:42px;background:var(--deep);border-radius:12px;padding:4px 8px}#mine canvas{width:34px;height:34px;background:var(--cream);border-radius:9px}
+#hud,#msg{z-index:3}
+#desc{grid-column:1/-1;color:var(--cream);font-size:14px;min-height:20px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dials{display:grid;gap:5px}
+.dial{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 46px;gap:5px;align-items:center;color:var(--cream)}
+.dial button,#hops button{background:var(--deep);color:var(--cream);font-size:21px;font-weight:900;padding:0}
+.dial output{font-weight:900;font-size:18px;text-align:right}
+input[type=range]{width:100%;height:44px;margin:0;background:none;appearance:none;-webkit-appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:6px;background:var(--deep)}input[type=range]::-moz-range-track{height:10px;border-radius:6px;background:var(--deep)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-8px;border-radius:50%;background:var(--cream);border:0;box-shadow:0 2px 0 #0005}input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--cream);border:0}
+#ang{direction:rtl}
+#act{display:grid;gap:5px;width:116px}#fire{color:#fff;background:var(--fire);font:400 20px 'Russo One',Nunito,sans-serif;box-shadow:0 5px 0 #8f2b14;height:52px;margin-bottom:5px}#fire:active{transform:translateY(4px);box-shadow:0 1px 0 #8f2b14}
+#hops{display:grid;grid-template-columns:1fr 24px 1fr;align-items:center;text-align:center;color:var(--cream)}#hops button{min-height:38px}
+.sheet{position:absolute;inset:0;overflow:auto;display:grid;align-content:end;justify-items:center;padding:16px 16px calc(20px + env(safe-area-inset-bottom));z-index:5}
+.sheet.mid{align-content:center;background:#141a22b8}
+.card{width:min(100%,430px);display:grid;gap:10px;background:var(--cream);border-radius:24px;padding:18px;box-shadow:0 8px 0 #0004}
+h1{position:absolute;left:0;right:0;top:calc(5vh + env(safe-area-inset-top));margin:0;text-align:center;font:400 clamp(44px,13vw,88px)/1 'Russo One',Nunito,sans-serif;color:var(--cream);text-shadow:0 5px 0 var(--fire),0 10px 0 var(--ink);pointer-events:none}
+h2{font:400 24px/1.1 'Russo One',Nunito,sans-serif;margin:0}p{margin:0;font-weight:600}
+.big{background:var(--fire);color:#fff;font-weight:900;font-size:18px;min-height:52px;box-shadow:0 4px 0 #a93119}.big:active{transform:translateY(3px);box-shadow:0 1px 0 #a93119}.big:disabled,.alt:disabled{opacity:.45}
+.alt{background:#f3ddb4;font-weight:800}.row{display:flex;gap:8px}.row>*{flex:1}.row .on{background:var(--gold)}
+.card input{width:100%;min-height:48px;border:2px solid #dcbf8c;border-radius:14px;padding:0 14px;background:#fff;font-size:17px;font-weight:800}
+#code{letter-spacing:.2em;text-transform:uppercase}#rc{font:400 54px/1 'Russo One',monospace;letter-spacing:.12em;text-align:center;color:var(--red);user-select:text;-webkit-user-select:text}
+#err{color:#b3200f}#err:empty{display:none}ol,ul{margin:0;padding-left:20px;font-weight:600}#seats{list-style:none;padding:0;display:grid;gap:6px;font-weight:800}#seats li{background:#f3ddb4;border-radius:12px;padding:9px 13px}
+#says{position:absolute;right:max(8px,env(safe-area-inset-right));top:calc(70px + env(safe-area-inset-top));display:grid;gap:6px;z-index:2}#says button{background:var(--cream);padding:0 14px;box-shadow:0 3px 0 #0003}
+@media(max-height:520px){#draft{padding-top:60px;gap:5px;grid-template-rows:auto minmax(0,1fr) auto}#mine{display:none}#draft .row{position:absolute;right:12px;bottom:10px;width:320px}#dD{padding-right:330px;min-height:52px}#deck{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;padding-block:6px;gap:6px 10px}#tray{grid-column:1;grid-row:1}#desc{display:none}#dials{gap:0}.dial button,.dial input{min-height:36px;height:36px}#fire{height:44px}#act{gap:3px}h1{top:2vh;font-size:44px}.card{padding:12px;gap:7px}}
+@media(min-width:900px) and (min-height:521px){#deck{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;column-gap:18px}#tray{grid-column:1;grid-row:1}#tray em{position:absolute;right:4px;top:4px;background:var(--fire);color:#fff;border-radius:9px;min-width:18px;font-style:normal;line-height:18px}
+[data-t=b]{--t:#ee5a36}[data-t=s]{--t:#e09a12}[data-t=f]{--t:#e0315f}[data-t=g]{--t:#8a5a34}[data-t=t]{--t:#8e4fd0}
+[data-t]::after{content:"";display:block;height:7px;width:calc(var(--p)*10px - 3px);margin:4px auto 0;background:radial-gradient(circle at 3.5px 50%,var(--t) 3.4px,#0000 3.8px) 0/10px 100%}
+.ed{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center}.hull{background:#cfe9e6;height:78px;padding:0}.hull canvas{width:84px;height:68px;display:block;margin:auto}
+.dots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin-top:2px}.dots button{min-height:34px;padding:0;background:radial-gradient(circle,var(--c) 10px,#0000 10.8px)}.dots [aria-pressed=true]{background:radial-gradient(circle,var(--c) 8px,#0000 8.8px,#0000 10.5px,var(--ink) 11px,var(--ink) 13px,#0000 13.8px)}#sE{display:grid;gap:10px}
+#draft{position:absolute;inset:0;z-index:2;background:var(--red);padding:calc(74px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:9px;color:var(--cream)}
+#draft header{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#pool{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:9px 8px;align-content:start;padding:3px 3px 8px}
+#pool button{background:var(--cream);color:var(--ink);padding:4px 2px 7px;font-size:13px;line-height:1.1;box-shadow:0 4px 0 var(--deep)}#pool canvas{display:block;width:52px;height:52px;margin:auto}#pool .sel{background:var(--gold);transform:translateY(-3px);box-shadow:0 7px 0 var(--deep)}#draft.wait #pool{opacity:.6}
+#dD{min-height:44px;font-size:15px}#mine{display:flex;gap:5px;height:42px;background:var(--deep);border-radius:12px;padding:4px 8px}#mine canvas{width:34px;height:34px;background:var(--cream);border-radius:9px}
+#hud,#msg{z-index:3}
+#desc{grid-row:2;grid-column:1}#dials,#act{grid-row:1/3}}
+</style></head><body>
+<div id="app">
+  <div id="stage"><canvas id="cv" aria-label="Игровое поле"></canvas>
+    <div id="hud" hidden><div id="ppl"></div><button id="bSay" aria-label="Сказать" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="#26222c"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-6 5v-5H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg></button><button id="bMenu" aria-label="Меню"><svg width="24" height="24" viewBox="0 0 24 24" stroke="#26222c" stroke-width="3" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+    <div id="msg"></div><div id="says" hidden></div>
+    <h1 id="logo">Залп</h1>
+  </div>
+  <div id="draft" hidden><header><h2 id="dT"></h2><b id="dN"></b></header><div id="pool"></div><p id="dD"></p><div id="mine"></div><div class="row"><button class="big" id="dGo">Взять</button><button class="alt" id="dAuto" style="color:#26222c">Набрать случайно</button></div></div>
+  <div id="deck" hidden>
+    <div id="tray"></div><div id="desc"></div>
+    <div id="dials">
+      <div class="dial"><button data-d="a1" aria-label="Угол левее">↶</button><input id="ang" type="range" min="0" max="180" aria-label="Угол"><button data-d="a-1" aria-label="Угол правее">↷</button><output id="oa"></output></div>
+      <div class="dial"><button data-d="p-1" aria-label="Сила меньше">−</button><input id="pow" type="range" min="5" max="100" aria-label="Сила"><button data-d="p1" aria-label="Сила больше">+</button><output id="op"></output></div>
+    </div>
+    <div id="act"><button id="fire">Огонь</button><div id="hops"><button id="hl" aria-label="Шаг влево">◀</button><b id="hn"></b><button id="hr" aria-label="Шаг вправо">▶</button></div></div>
+  </div>
+</div>
+<div class="sheet" id="menu"><div class="card" id="home">
+  <button class="big" id="mNet">Играть по сети</button><button class="big" id="mHot">На одном телефоне</button><button class="big" id="mBot">С ботом</button>
+  <button class="alt" id="mCont" hidden>Продолжить партию</button><button class="alt" id="mHelp">Как играть</button></div>
+  <div class="card" id="setup" hidden><h2 id="sT"></h2><div class="row" id="sO"></div><div id="sE"></div><button class="big" id="sGo">Начать</button><button class="alt back">Назад</button></div>
+  <div class="card" id="net" hidden><h2>Игра по сети</h2><div id="nE"></div>
+    <p>Сколько игроков в комнате</p><div class="row" id="nO"></div><button class="big" id="nNew">Создать комнату</button>
+    <div class="row"><input id="code" maxlength="4" placeholder="Код" aria-label="Код комнаты" autocomplete="off"><button class="big" id="nJoin">Войти</button></div><p id="err" role="status"></p><button class="alt back">Назад</button></div>
+  <div class="card" id="room" hidden><h2>Комната</h2><div id="rc"></div><p>Скажи код друзьям или отправь ссылку. Игра начнётся, когда все соберутся.</p><ul id="seats"></ul><button class="big" id="rShare">Отправить ссылку</button><button class="alt" id="rGo" hidden>Начать сейчас</button><button class="alt" id="rOut">Выйти</button></div>
+  <div class="card" id="help" hidden><h2>Как играть</h2><ol><li>Перед боем по очереди разберите орудия, каждому по восемь. Нажми на орудие, чтобы прочитать, что оно делает.</li><li>Потяни пальцем от своего танка: направление задаёт угол, длина задаёт силу. Точнее можно ползунками.</li><li>Карта шире экрана: двигай её пальцем или нажимай на мини-карту внизу.</li><li>Учитывай ветер, он меняется каждый ход.</li><li>За партию можно сделать четыре шага, чтобы выбраться из ямы.</li></ol><p>У каждого танка 200 прочности. Побеждает последний целый, а если орудия кончились, тот, у кого прочности больше.</p><button class="alt back">Понятно</button></div>
+</div>
+<div class="sheet mid" id="pause" hidden><div class="card"><h2>Пауза</h2><button class="big" id="pGo">Играть дальше</button><button class="alt" id="pSnd"></button><button class="alt" id="pOut">Выйти в меню</button></div></div>
+<div class="sheet" id="end" hidden><div class="card"><h2 id="eT"></h2><p id="eD"></p><button class="big" id="eAgain">Ещё партию</button><button class="alt" id="eOut">В меню</button></div></div>
+<script type="module" src="main.js"></script>
+</body></html>
