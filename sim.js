@@ -20,7 +20,7 @@ export class World {
     this.ev = []; this.rects = []; this.projs = []; this.grains = []; this.chunks = []; this.emit = []; this.queue = []; this.dug = false; this.time = 0; this.quiet = 0;
     this.make();
     const slot = this.mix(Array.from({ length: n }, (_, i) => i));
-    this.tanks = slot.map(s => { const e = n === 2 ? 430 : n === 3 ? 260 : 170, x = Math.round(e + (W - 2 * e) * s / (n - 1) + (this.rnd() - .5) * 140); this.plate(x); const y = this.top(x); return { x, y, vx: 0, vy: 0, slope: 0, air: true, hp: HP, sh: 0, fuel: FUEL, slid: 0, awake: 0, rest: false, bag: [], auto: 0 }; });
+    this.tanks = slot.map(s => { const e = n === 2 ? 430 : n === 3 ? 260 : 170, x = Math.round(e + (W - 2 * e) * s / (n - 1) + (this.rnd() - .5) * 140); this.plate(x); const y = this.top(x); return { x, y, vx: 0, vy: 0, slope: 0, air: true, hp: HP, sh: 0, fuel: FUEL, slid: 0, awake: 0, sx: x, sy: y, rest: false, bag: [], auto: 0 }; });
     let g = 0; while (this.moving() && g++ < 900) this.tanks.forEach((t, i) => this.tank(t, i)); this.tanks.forEach(t => { t.hp = HP; }); this.ev.length = 0;
     this.pool = this.mix(WEAPONS.map((_, i) => i)).slice(0, BAG * n); this.first = first % n; this.picks = 0; this.draft = true; this.turn = this.first; this.firing = false; this.over = false; this.winner = -1; this.wind = 0; this.drive = 0;
     if (!o.draft) { this.tanks.forEach(t => { t.auto = 1; }); this.pick(-1); }
@@ -99,6 +99,8 @@ export class World {
   base(t) { const a = this.surf(t.x - 22, t.y), b = this.surf(t.x + 22, t.y), c = this.surf(t.x, t.y), m = (a + b) / 2; return [c > m ? c : m, clamp((b - a) / 44, -1.6, 1.6)]; }
   tank(t, i) {
     if (t.rest) return;
+    // не даём вечно дёргаться на краю: 50 тиков почти на месте — значит, стоит
+    if ((i === this.turn && this.drive) || abs(t.x - t.sx) > 3 || abs(t.y - t.sy) > 12) { t.sx = t.x; t.sy = t.y; t.awake = 0; } else if (++t.awake > 50) { const [g, s] = this.base(t); if (abs(g - t.y) < 14) { t.y = g; t.slope = s; t.vx = t.vy = 0; t.air = false; t.rest = true; return; } t.awake = 0; }
     if (t.air) {
       t.vy -= G * DT; const k = Math.max(1, Math.ceil((abs(t.vx) + abs(t.vy)) * DT / 5));
       for (let j = 0; j < k; j++) {
@@ -109,7 +111,6 @@ export class World {
       return;
     }
     const d = i === this.turn ? this.drive : 0, [g, s] = this.base(t);
-    if (d) t.awake = 0; else if (++t.awake > 300) { t.y = g; t.slope = s; t.vx = 0; t.rest = true; return; } // не даём вечно дёргаться на краю
     if (g < t.y - 9) { t.air = true; return; }
     const same = g === t.y && s === t.slope; t.y = g; t.slope = s;
     if (d) { const up = s * d; t.vx = up > 1.05 ? 0 : d * 34 * (1 - (up > 0 ? up * .6 : up * .15)); }
