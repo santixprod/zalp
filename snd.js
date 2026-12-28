@@ -1,9 +1,10 @@
 // Звук синтезируется на месте: шум через фильтры, низкий удар, эхо
-let ac = null, out, rev, on = true, nb; try { on = localStorage.zalp2_mute !== '1'; } catch {}
+let ac = null, out, rev, on = true, nb; try { on = localStorage.zalp3_mute !== '1'; } catch {}
 export const isOn = () => on;
-export function toggle() { on = !on; try { localStorage.zalp2_mute = on ? '0' : '1'; } catch {} return on; }
+export function toggle() { on = !on; try { localStorage.zalp3_mute = on ? '0' : '1'; } catch {} return on; }
 export function wake() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createDynamicsCompressor(); out.connect(ac.destination); rev = ac.createConvolver(); const b = ac.createBuffer(2, ac.sampleRate * 1.6, ac.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; } rev.buffer = b; const g = ac.createGain(); g.gain.value = .35; rev.connect(g).connect(out); nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } if (ac.state === 'suspended') ac.resume(); } catch {} }
-const go = () => on && ac && ac.state === 'running', env = (g, v, d, t) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + d); };
+let hush = false; export const quiet = v => { hush = v; };
+const go = () => on && !hush && ac && ac.state === 'running', env = (g, v, d, t) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + d); };
 function tone(a, b, d, v, type = 'sine', w = 0, echo) { if (!go()) return; const t = ac.currentTime + w, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(18, b), t + d); env(g, v, d, t); o.connect(g).connect(out); if (echo) g.connect(rev); o.start(t); o.stop(t + d + .02); }
 function noise(a, b, d, v, type = 'lowpass', w = 0, echo = 1) { if (!go()) return; const t = ac.currentTime + w, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; f.type = type; f.Q.value = .8; f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, b), t + d); env(g, v, d, t); s.connect(f).connect(g).connect(out); if (echo) g.connect(rev); s.start(t, Math.random()); s.stop(t + d + .02); }
 let lastB = 0;

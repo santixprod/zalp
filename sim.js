@@ -4,7 +4,7 @@
 import { WEAPONS } from './weapons.js';
 export { WEAPONS };
 export const W = 2000, H = 900, BAG = 10, HP = 250, FUEL = 110, DT = 1 / 24, G = 98.1, VMAX = 520, MAPS = ['Холмы', 'Каньон', 'Пик', 'Арки', 'Грибы', 'Террасы'];
-const CY = 22, RT = 30, clamp = (v, a, b) => v < a ? a : v > b ? b : v, abs = v => v < 0 ? -v : v;
+const CY = 27, RT = 37, clamp = (v, a, b) => v < a ? a : v > b ? b : v, abs = v => v < 0 ? -v : v;
 function sin(x) { const y = x * x; return x * (1 - y / 6 * (1 - y / 20 * (1 - y / 42 * (1 - y / 72 * (1 - y / 110))))); }
 export function dir(deg) { deg = ((deg % 360) + 360) % 360; const up = deg <= 180, d = up ? deg : 360 - deg, a = (d > 90 ? 180 - d : d) * 0.017453292519943295, s = sin(a), c = sin(1.5707963267948966 - a); return [d > 90 ? -c : c, up ? s : -s]; }
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -29,7 +29,7 @@ export class World {
 
   /* ---------- земля ---------- */
   make() {
-    const s = this.seed & 65535, t = this.map, M = this.M;
+    const s = this.seed & 65535, t = this.map, M = this.M; this.back = new Uint8Array(W * H); // где была земля: в глубоких пустотах видна тёмная стенка, а не небо
     for (let x = 0; x < W; x++) {
       const u = x / W, f = fbm(x / 330, s); let h = 130 + f * 400, c = u - .5; c = c < 0 ? -c : c;
       if (t === 1) { const e = clamp((c - .13 + (f - .5) * .1) / .09, 0, 1); h = 95 + e * e * (3 - 2 * e) * 300 + f * 110; }
@@ -41,6 +41,7 @@ export class World {
       for (let y = 0; y < H; y++) {
         let on = y < h;
         if (t === 4 && !on) { const k = x / 400, i = Math.floor(k), a = (k - i - .5) * 400 + (hash(i, 3, s) - .5) * 60, top = 300 + hash(i, 4, s) * 130, b = abs(a), wob = (noise(x / 40, y / 40, s) - .5) * 26; on = (b < 34 + wob * .6 && y < top) || (y < top + 14 + wob * .3 && y > top - 62 + b * b / 420 + wob && b < 150 + wob); }
+        if (on) this.back[x * H + y] = h - y > 18 + noise(x / 23, y / 40, s + 31) * 11 ? 255 : 0;
         if (on && y > 34 && y < h - 30 && t !== 4) { const v = noise(x / 105, y / 62, s + 7) * .7 + noise(x / 40, y / 30, s + 8) * .3; if (v > (t === 3 ? .6 : .76)) on = false; }
         if (t === 3 && on) { const v = noise(x / 150, y / 95, s + 21); if (v > .66 && y > 70 && y < h - 26) on = false; }
         if (!on) continue;
@@ -51,7 +52,14 @@ export class World {
     for (let x = 0; x < W; x++) { let y = H - 1; while (y > 0 && !M[x * H + y]) y--; const d = 9 + Math.floor(noise(x / 9, 1, s) * 9); for (let k = 0; k < d && y - k > 14 && M[x * H + y - k]; k++) M[x * H + y - k] = 5; }
     this.full = true;
   }
-  plate(x) { let h = 0, k = 0; for (let i = x - 34; i <= x + 34; i++) { h += this.top(i); k++; } h = Math.round(h / k); for (let i = x - 40; i <= x + 40; i++) for (let y = Math.max(14, h - 40); y < Math.min(H, h + 90); y++) { const p = i * H + y; if (y < h) { if (!this.M[p]) this.M[p] = 1; if (y > h - 11) this.M[p] = 5; } else this.M[p] = 0; } }
+  plate(x) { // ровная площадка под танк, по краям плавно сходится с рельефом
+    const hs = []; for (let i = x - 36; i <= x + 36; i += 4) hs.push(this.top(i)); const h = hs.sort((a, b) => a - b)[Math.floor(hs.length / 2)];
+    for (let i = Math.max(0, x - 120); i <= Math.min(W - 1, x + 120); i++) {
+      const o = this.top(i), d = abs(i - x), u = clamp((d - 48) / 72, 0, 1), e = u * u * (3 - 2 * u); if (d > 48 && abs(o - h) > 75) continue; const y1 = Math.round(h + (o - h) * e), b = i * H;
+      for (let y = y1; y < Math.max(o, y1) + 1 && y < H; y++) this.M[b + y] = 0;
+      for (let y = y1 - 1, n = 0; y > 14 && (y >= o || n < 13); y--, n++) { if (n > 46 - d * .5 && !this.M[b + y] && y >= o) break; if (n < 11) this.M[b + y] = 5; else if (!this.M[b + y]) this.M[b + y] = 1; }
+    }
+  }
   is(x, y) { x = Math.floor(x); y = Math.floor(y); return y < 0 ? 3 : x < 0 || x >= W || y >= H ? 0 : this.M[x * H + y]; }
   top(x) { x = clamp(Math.round(x), 0, W - 1); let y = H - 1; while (y > 0 && !this.M[x * H + y]) y--; return y + 1; }
   surf(x, y) { // поверхность под точкой; стена выше уровня — «ступенька»
@@ -64,7 +72,7 @@ export class World {
     for (let x = Math.max(0, Math.ceil(cx - r)); x <= Math.min(W - 1, cx + r); x++) { const dx = (x - cx) * (x - cx), d = Math.sqrt(r2 - dx); for (let y = Math.max(14, Math.ceil(cy - d)); y <= Math.min(H - 1, cy + d); y++) { const p = x * H + y, m = M[p]; if (m && (m !== 2 || dx + (y - cy) * (y - cy) < k2)) M[p] = 0; } }
     this.dug = true; this.mark(cx - r, cy - r, cx + r, cy + r);
   }
-  body(x, y) { return this.tanks && this.tanks.some(t => t.hp > 0 && abs(x - t.x) < 33 && y >= t.y && y < t.y + 50); }
+  body(x, y) { return this.tanks && this.tanks.some(t => t.hp > 0 && abs(x - t.x) < 41 && y >= t.y && y < t.y + 60); }
   fill(cx, cy, r, m = 4) { const r2 = r * r; for (let x = Math.max(0, Math.ceil(cx - r)); x <= Math.min(W - 1, cx + r); x++) { const d = Math.sqrt(r2 - (x - cx) * (x - cx)); for (let y = Math.max(0, Math.ceil(cy - d)); y <= Math.min(H - 1, cy + d); y++) { const p = x * H + y; if (!this.M[p] && !this.body(x, y)) this.M[p] = m; } } this.mark(cx - r, cy - r, cx + r, cy + r); }
   // Куски, потерявшие связь с дном: столбцы разбиты на отрезки, соседние отрезки связаны, если пересекаются по высоте
   loose() {
@@ -89,14 +97,14 @@ export class World {
     while (k--) {
       for (const [x, y] of c.runs) { const p = y - c.dy - 1; if (p < 0 || this.M[x * H + p]) { this.stamp(c); return false; } }
       c.dy++;
-      this.tanks.forEach((t, i) => { if (t.hp > 0 && !c.hit.includes(i) && c.x0 < t.x + 28 && c.x1 > t.x - 28 && c.runs.some(([x, y]) => abs(x - t.x) < 28 && y - c.dy < t.y + 44 && y - c.dy > t.y + 20)) { c.hit.push(i); this.hurt(i, Math.round(clamp(c.mass / 260, 4, 40) + c.vy / 22), this.turn); } });
+      this.tanks.forEach((t, i) => { if (t.hp > 0 && !c.hit.includes(i) && c.x0 < t.x + 35 && c.x1 > t.x - 35 && c.runs.some(([x, y]) => abs(x - t.x) < 35 && y - c.dy < t.y + 54 && y - c.dy > t.y + 26)) { c.hit.push(i); this.hurt(i, Math.round(clamp(c.mass / 260, 4, 40) + c.vy / 22), this.turn); } });
     }
     return true;
   }
   stamp(c) { for (const [x, y, m] of c.runs) for (let k = 0; k < m.length; k++) { const p = y - c.dy + k; if (p >= 0 && !this.M[x * H + p] && !this.body(x, p)) this.M[x * H + p] = m[k]; } this.mark(c.x0, c.y0 - c.dy, c.x1, c.y1 - c.dy); this.ev.push({ t: 'thud', x: (c.x0 + c.x1) / 2, y: c.y0 - c.dy, w: c.x1 - c.x0, m: c.mass, c }); }
 
   /* ---------- танки ---------- */
-  base(t) { const a = this.surf(t.x - 22, t.y), b = this.surf(t.x + 22, t.y), c = this.surf(t.x, t.y), m = (a + b) / 2; return [c > m ? c : m, clamp((b - a) / 44, -1.6, 1.6)]; }
+  base(t) { const a = this.surf(t.x - 28, t.y), b = this.surf(t.x + 28, t.y), c = this.surf(t.x, t.y), m = (a + b) / 2; return [c > m ? c : m, clamp((b - a) / 56, -1.6, 1.6)]; }
   tank(t, i) {
     if (t.rest) return;
     // не даём вечно дёргаться на краю: 50 тиков почти на месте — значит, стоит
@@ -104,7 +112,7 @@ export class World {
     if (t.air) {
       t.vy -= G * DT; const k = Math.max(1, Math.ceil((abs(t.vx) + abs(t.vy)) * DT / 5));
       for (let j = 0; j < k; j++) {
-        const nx = clamp(t.x + t.vx * DT / k, 40, W - 40); if (this.is(nx + (t.vx > 0 ? 26 : -26), t.y + 24)) t.vx *= -.35; else t.x = nx;
+        const nx = clamp(t.x + t.vx * DT / k, 52, W - 52); if (this.is(nx + (t.vx > 0 ? 33 : -33), t.y + 28)) t.vx *= -.35; else t.x = nx;
         t.y += t.vy * DT / k; if (t.vy > 0) continue; const [g, s] = this.base(t);
         if (t.y <= g) { const v = -t.vy; t.y = g; t.slope = s; t.air = false; t.vy = 0; t.vx *= .55; if (v > 150) { this.ev.push({ t: 'land', i, v }); this.hurt(i, Math.round((v - 150) / 7), i); } break; }
       }
@@ -116,15 +124,15 @@ export class World {
     if (d) { const up = s * d; t.vx = up > 1.05 ? 0 : d * 34 * (1 - (up > 0 ? up * .6 : up * .15)); }
     else if (abs(s) > .85 && t.slid < 220) { t.slid++; t.vx = clamp(t.vx - s * G * .9 * DT, -190, 190) * .985; }
     else { t.vx *= .72; if (abs(t.vx) < 2) t.vx = 0; }
-    if (t.vx) { const nx = clamp(t.x + t.vx * DT, 40, W - 40); if (this.surf(nx + (t.vx > 0 ? 24 : -24), t.y) > t.y + 38) t.vx = 0; else t.x = nx; }
+    if (t.vx) { const nx = clamp(t.x + t.vx * DT, 52, W - 52); if (this.surf(nx + (t.vx > 0 ? 30 : -30), t.y) > t.y + 38) t.vx = 0; else t.x = nx; }
     else if (!d && same) t.rest = true;
   }
   wake(t) { t.rest = false; t.slid = 0; t.awake = 0; }
   moving() { return this.tanks.some(t => !t.rest); }
   hurt(i, d, by) { const t = this.tanks[i]; if (t.hp <= 0 || d <= 0) return 0; const a = Math.min(t.sh, d); t.sh -= a; d -= a; if (a) this.ev.push({ t: 'block', i, d: a }); if (!d) return 0; const q = Math.min(t.hp, d); t.hp -= q; this.ev.push({ t: 'hurt', i, d: q, by, dead: t.hp <= 0 }); return q; }
   kick(t, vx, vy) { t.vx += vx; t.vy = (t.air ? t.vy : 0) + vy; if (vy > 0) { t.air = true; t.y += 1; } this.wake(t); }
-  pivot(i) { const t = this.tanks[i], l = Math.sqrt(1 + t.slope * t.slope); return [t.x - t.slope / l * 33, t.y + 33 / l]; }
-  muzzle(i, a) { const [x, y] = this.pivot(i), [c, s] = dir(a); return [x + c * 46, y + s * 46]; }
+  pivot(i) { const t = this.tanks[i], l = Math.sqrt(1 + t.slope * t.slope); return [t.x - t.slope / l * 41, t.y + 41 / l]; }
+  muzzle(i, a) { const [x, y] = this.pivot(i), [c, s] = dir(a); return [x + c * 58, y + s * 58]; }
 
   /* ---------- взрывы и эффекты ---------- */
   boom(x, y, r, d, s, by) {
@@ -153,7 +161,7 @@ export class World {
     if (s.quake) { const [r, d] = s.quake; this.ev.push({ t: 'quake', x, y, r }); this.tanks.forEach((t, i) => { const e = abs(t.x - x); if (t.hp <= 0 || e > r) return; const u = 1 - e / r; this.hurt(i, Math.round(d * (.35 + .65 * u)), by); this.kick(t, (this.rnd() - .5) * 60, 40 + 60 * u); }); for (let j = 0; j < 7; j++) this.dig(x + (this.rnd() - .5) * 1.6 * r, this.top(x) - 40 - this.rnd() * 110, 10 + this.rnd() * 16); }
     if (s.zap) { const [r, d] = s.zap; this.tanks.forEach((t, i) => { const dx = t.x - x, dy = t.y + CY - y; if (t.hp > 0 && i !== by && dx * dx + dy * dy < r * r) { this.ev.push({ t: 'zap', x, y: y + 6, x2: t.x, y2: t.y + CY }); this.hurt(i, d, by); } }); }
   }
-  place(t, x, y) { t.x = clamp(x, 45, W - 45); t.y = y + 6; let k = 0; while (k++ < 300 && (this.is(t.x - 20, t.y + 12) || this.is(t.x + 20, t.y + 12) || this.is(t.x, t.y + 40))) t.y += 4; t.vx = t.vy = 0; t.air = true; this.wake(t); }
+  place(t, x, y) { t.x = clamp(x, 55, W - 55); t.y = y + 6; let k = 0; while (k++ < 300 && (this.is(t.x - 26, t.y + 12) || this.is(t.x + 26, t.y + 12) || this.is(t.x, t.y + 50))) t.y += 4; t.vx = t.vy = 0; t.air = true; this.wake(t); }
   ray(i, a, s) { // луч: летит до врага, прожигая не больше len точек земли
     const [len, d, w] = s.beam, [c, z] = dir(a), [x0, y0] = this.muzzle(i, a); let x = x0, y = y0, left = len; const hit = [];
     for (let k = 0; k < 900 && left > 0; k++) { x += c * 3; y += z * 3; if (x < -100 || x > W + 100 || y > 1600 || y < 14) break; const m = this.is(x, y); if (m) { left -= m === 2 ? 6 : 3; if (k % 2 === 0) this.dig(x, y, w); } this.tanks.forEach((t, j) => { const dx = t.x - x, dy = t.y + CY - y; if (j !== i && t.hp > 0 && !hit.includes(j) && dx * dx + dy * dy < RT * RT) { hit.push(j); this.hurt(j, d, i); this.kick(t, c * 25, 10); left -= 120; } }); }
@@ -200,7 +208,7 @@ export class World {
   }
   grain(g) {
     g.age++; if (g.age > g.life) return false;
-    const t = this.tanks.findIndex(t => t.hp > 0 && abs(t.x - g.x) < 31 && g.y > t.y - 3 && g.y < t.y + 42);
+    const t = this.tanks.findIndex(t => t.hp > 0 && abs(t.x - g.x) < 39 && g.y > t.y - 3 && g.y < t.y + 52);
     if (t >= 0 && g.d && g.age > 5) { this.hurt(t, g.d, g.by); return false; }
     if (!g.on) { g.vy -= G * DT; const n = clamp(Math.ceil((abs(g.vx) + abs(g.vy)) * DT / 3), 1, 12); for (let k = 0; k < n; k++) { const nx = g.x + g.vx * DT / n, ny = g.y + g.vy * DT / n; if (nx < 1 || nx > W - 2) return false; if (this.is(nx, ny)) { g.on = true; g.x = Math.floor(g.x); g.y = Math.floor(g.y); break; } g.x = nx; g.y = ny; } return true; }
     let moved = false;
@@ -274,7 +282,7 @@ export class World {
   // Путь простого снаряда. rough — грубый шаг для бота
   trace(i, a, p, s, ticks, target, rough) {
     const [x, y] = this.muzzle(i, a), [c, z] = dir(a), v = p / 100 * VMAX * (s.v ?? 1), q = { x, y, vx: c * v, vy: z * v }, pts = [[x, y]]; let best = 1e9; const n = rough ? 2 : 6;
-    for (let k = 0; k < ticks; k++) { for (let j = 0; j < n; j++) { this.fly(q, DT / n, s); if (target) { const dx = target.x - q.x, dy = target.y + CY - q.y, d = dx * dx + dy * dy; if (d < best) best = d; if (d < 800) return { pts, best: 0 }; } if (q.x < -60 || q.x > W + 60 || q.y < 0 || this.is(q.x, q.y)) return { pts, best, x: q.x, y: q.y }; } pts.push([q.x, q.y]); }
+    for (let k = 0; k < ticks; k++) { for (let j = 0; j < n; j++) { this.fly(q, DT / n, s); if (target) { const dx = target.x - q.x, dy = target.y + CY - q.y, d = dx * dx + dy * dy; if (d < best) best = d; if (d < 1200) return { pts, best: 0 }; } if (q.x < -60 || q.x > W + 60 || q.y < 0 || this.is(q.x, q.y)) return { pts, best, x: q.x, y: q.y }; } pts.push([q.x, q.y]); }
     return { pts, best };
   }
 }
